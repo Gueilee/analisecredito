@@ -99,3 +99,31 @@ jobs:
           curl -k -X POST "https://191.233.21.33:9000/api/endpoints/3/docker/images/prune" \
             -H "Authorization: Bearer $TOKEN" \
             -H "Content-Type: application/json"
+
+      - name: Remover imagens antigas do Azure Container Registry
+        env:
+          REGISTRY: vdmprod.azurecr.io
+          IMAGE_NAME: samples/vedemmia-analise-credito
+          ACR_USERNAME: ${{ vars.AZURE_ACR_USERNAME_PROD }}
+          ACR_PASSWORD: ${{ secrets.AZURE_ACR_PASSWORD_PROD }}
+        run: |
+          set -euo pipefail
+
+          registry_name="${REGISTRY%%.*}"
+          acr=(--registry "$registry_name" --username "$ACR_USERNAME" --password "$ACR_PASSWORD" --only-show-errors)
+
+          # Mantém o latest e, se ele for um índice, as imagens que ele referencia.
+          latest_digest=$(az acr manifest show-metadata "${acr[@]}" --name "$IMAGE_NAME:latest" --query digest -o tsv)
+          test -n "$latest_digest"
+          keep=$( { echo "$latest_digest"; az acr manifest show "${acr[@]}" --name "$IMAGE_NAME@$latest_digest" | jq -r '.manifests[]?.digest'; } )
+
+          # Índices antes das imagens que eles referenciam.
+          is_index="(contains(mediaType,'index') || contains(mediaType,'manifest.list'))"
+          for filter in "[?$is_index]" "[?!$is_index]"; do
+            az acr manifest list-metadata "${acr[@]}" --name "$IMAGE_NAME" --query "$filter.digest" -o tsv \
+              | { grep -vxF -f <(echo "$keep") || true; } \
+              | xargs -r -P 8 -I{} az acr repository delete --name "$registry_name" \
+                  --username "$ACR_USERNAME" --password "$ACR_PASSWORD" --only-show-errors \
+                  --image "$IMAGE_NAME@{}" --yes --output none
+          done
+          echo "✅ Imagens antigas removidas do registry"
