@@ -5167,5 +5167,27 @@ async def pereira_test_key():
 
 # Serve os arquivos HTML/JS/CSS estáticos na raiz
 _static_dir = os.path.join(os.path.dirname(__file__), "..")
+
+# A raiz do projeto também tem código, .env, .git e as pastas de dados (api/backups, api/docs...).
+# Só os arquivos do frontend que estão direto na raiz podem ser publicados.
+_FRONTEND_EXTENSIONS = {".html", ".js", ".css", ".png", ".svg", ".ico", ".docx"}
+
+
+class _FrontendStaticFiles(StaticFiles):
+    async def get_response(self, path: str, scope):
+        publicavel = (
+            path == "."
+            or (
+                "/" not in path
+                and os.sep not in path
+                and not path.startswith(".")
+                and os.path.splitext(path)[1].lower() in _FRONTEND_EXTENSIONS
+            )
+        )
+        if not publicavel:
+            raise HTTPException(status_code=404, detail="Not Found")
+        return await super().get_response(path, scope)
+
+
 if os.path.isdir(_static_dir):
-    app.mount("/", StaticFiles(directory=_static_dir, html=True), name="static")
+    app.mount("/", _FrontendStaticFiles(directory=_static_dir, html=True), name="static")
