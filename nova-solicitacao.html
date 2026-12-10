@@ -5456,12 +5456,16 @@
     }
 
     // Envia todos os documentos anexados para o servidor
-    const financDocs = [
-      ...storedDocFiles.balanco.map(f  => ({ file: f, tipo: 'balanco'  })),
-      ...(storedDocFiles.contrato || []).map(f => ({ file: f, tipo: 'contrato' })),
-      ...storedDocFiles.dre.map(f      => ({ file: f, tipo: 'dre'      })),
-      ...(storedDocFiles.fat || []).map(f      => ({ file: f, tipo: 'fat'      })),
-    ];
+    // key = chave do formulário (para documentosServidor); tipo = tipo aceito pelo backend.
+    // Os fluxos Armazém VDM (a-*) e Transporte (t-contrato) usam chaves próprias no
+    // formulário, mas são gravados no servidor com os tipos padrão.
+    const _DOC_TIPO_MAP = {
+      balanco: 'balanco', contrato: 'contrato', dre: 'dre', fat: 'fat',
+      't-contrato': 'contrato',
+      'a-balanco': 'balanco', 'a-contrato': 'contrato', 'a-dre': 'dre', 'a-fat': 'fat',
+    };
+    const financDocs = Object.entries(_DOC_TIPO_MAP).flatMap(([key, tipo]) =>
+      (storedDocFiles[key] || []).map(f => ({ file: f, tipo, key })));
     if (financDocs.length > 0 && record?.id) {
       try {
         btn.textContent = 'Enviando documentos…';
@@ -5478,9 +5482,9 @@
           // Registra quais arquivos foram confirmados no servidor
           const prevConfirmed = DB.solicitacoes.getById(record.id)?.documentosServidor || {};
           const newConfirmed = { ...prevConfirmed };
-          for (const { file, tipo } of financDocs) {
-            newConfirmed[tipo] = newConfirmed[tipo] || [];
-            if (!newConfirmed[tipo].includes(file.name)) newConfirmed[tipo].push(file.name);
+          for (const { file, key } of financDocs) {
+            newConfirmed[key] = newConfirmed[key] || [];
+            if (!newConfirmed[key].includes(file.name)) newConfirmed[key].push(file.name);
           }
           DB.solicitacoes.update(record.id, { _docsUploadPendente: false, documentosServidor: newConfirmed });
         }
@@ -5732,12 +5736,15 @@
         storedDocNames[key] = [...names];
         const isCustomKey = key === 't-contrato' || key.startsWith('a-');
         const confirmedSet = new Set(serverDocs[key] || []);
+        // Chaves customizadas (a-*, t-contrato) nunca eram enviadas antes desta correção:
+        // a regra legada não pode marcá-las como "Salvo".
+        const legacyOk = legacyAllConfirmed && !isCustomKey;
         const listEl = document.getElementById(`files-${key}`);
         let anyConfirmed = false;
 
         if (listEl) {
           names.forEach(name => {
-            const confirmed = legacyAllConfirmed || confirmedSet.has(name);
+            const confirmed = legacyOk || confirmedSet.has(name);
             if (confirmed) anyConfirmed = true;
             const badgeHtml = confirmed
               ? `<span class="file-size" style="color:var(--green);font-size:.68rem;">✓ Salvo</span>`

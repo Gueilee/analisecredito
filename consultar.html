@@ -980,7 +980,14 @@
 
   /* ── Aba Documentos ──────────────────────────────────── */
   function renderDocs(d) {
-    const docs = d.documentos || {};
+    const _raw = d.documentos || {};
+    // Une as chaves dos fluxos Armazém VDM (a-*) e Transporte (t-contrato) às chaves padrão
+    const docs = {
+      balanco:  [...(_raw.balanco  || []), ...(_raw['a-balanco']  || [])],
+      contrato: [...(_raw.contrato || []), ...(_raw['a-contrato'] || []), ...(_raw['t-contrato'] || [])],
+      dre:      [...(_raw.dre      || []), ...(_raw['a-dre']      || [])],
+      fat:      [...(_raw.fat      || []), ...(_raw['a-fat']      || [])],
+    };
     const docDefs = [
       { key: 'balanco',  name: 'Últimos 2 Balanços Patrimoniais',     desc: 'Balanços dos dois últimos exercícios' },
       { key: 'contrato', name: 'Contrato Social',                      desc: 'Contrato consolidado ou última alteração' },
