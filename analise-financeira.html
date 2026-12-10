@@ -5786,8 +5786,8 @@ function _mdToHtml(text) {
     // Tabelas Markdown
     if (/^\|/.test(l)) {
       if (!inTable) { out.push('<table>'); inTable = true; }
-      const isHeader = /^\|[-| ]+\|$/.test(lines[i + 1] || '');
-      const cells = l.replace(/^\||\|$/g,'').split('|').map(c => esc(c.trim()));
+      const isHeader = /^\|[-:| ]+\|$/.test(lines[i + 1] || '');
+      const cells = l.replace(/^\||\|$/g,'').split('|').map(c => _inlineHtml(esc(c.trim())));
       if (isHeader) {
         out.push('<tr>' + cells.map(c => `<th>${c}</th>`).join('') + '</tr>');
         i++; // pula linha de separação
@@ -5799,9 +5799,10 @@ function _mdToHtml(text) {
     if (inTable) { out.push('</table>'); inTable = false; }
 
     // Headers
-    if (/^### /.test(l)) { if (inList) { out.push('</ul>'); inList=false; } out.push(`<h3>${esc(l.slice(4))}</h3>`); continue; }
-    if (/^## /. test(l)) { if (inList) { out.push('</ul>'); inList=false; } out.push(`<h2>${esc(l.slice(3))}</h2>`); continue; }
-    if (/^# /.test(l))   { if (inList) { out.push('</ul>'); inList=false; } out.push(`<h1>${esc(l.slice(2))}</h1>`); continue; }
+    if (/^#### /.test(l)) { if (inList) { out.push('</ul>'); inList=false; } out.push(`<h4>${_inlineHtml(esc(l.slice(5)))}</h4>`); continue; }
+    if (/^### /.test(l)) { if (inList) { out.push('</ul>'); inList=false; } out.push(`<h3>${_inlineHtml(esc(l.slice(4)))}</h3>`); continue; }
+    if (/^## /. test(l)) { if (inList) { out.push('</ul>'); inList=false; } out.push(`<h2>${_inlineHtml(esc(l.slice(3)))}</h2>`); continue; }
+    if (/^# /.test(l))   { if (inList) { out.push('</ul>'); inList=false; } out.push(`<h1>${_inlineHtml(esc(l.slice(2)))}</h1>`); continue; }
 
     // Listas
     if (/^[-*] /.test(l)) {
